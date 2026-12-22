@@ -61,3 +61,15 @@ declare -A TORII_SHELL=(
     [opensuse]="/bin/bash"
     [slackware]="/bin/bash"
 )
+
+declare -A TORII_DATABASE=(
+    [arch]="/var/lib/pacman/local"
+    [debian]="/var/lib/dpkg/status"
+    [fedora]="/usr/lib/sysimage/rpm"
+    [gentoo]="/var/db/pkg"
+    [void]="/var/db/xbps/pkgdb-0.38.plist"
+    [alpine]="/lib/apk/db/installed"
+    [nix]="/nix/var/nix/profiles"
+    [opensuse]="/usr/lib/sysimage/rpm/Packages.db"
+    [slackware]="/var/lib/pkgtools/packages"
+)

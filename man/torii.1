@@ -1,19 +1,26 @@
-.TH TORII 1 "December 2026" "Torii 0.1.0" "FoxOS User Commands"
+.TH TORII 1 "December 2026" "Torii 0.1.1" "FoxOS User Commands"
 .SH NAME
 torii \- the gateway to the nine tails
 .SH SYNOPSIS
 .B torii
-.I command
-.RI [ arguments ]
+.RI [ command " [" arguments ]]
 .SH DESCRIPTION
 Torii provides a unified interface to the independent
 package management ecosystems available within FoxOS.
 Each ecosystem retains its native package manager,
 repositories, and package database.
+An accessible backend has a root filesystem and any required runner.
+Arch runs directly on the host.
+A ready backend also has a native manager executable and a readable
+package database.
+Native, run, and shell can be used when the package database is degraded.
 .SH COMMANDS
 .TP
 .B status
 Display structural readiness of registered backends.
+A missing root is reported as ABSENT. A missing runner or manager,
+or an unavailable package database, is reported as DEGRADED.
+A backend that passes all checks is reported as READY.
 .TP
 .B status --count
 Print the number of ready backends.
@@ -22,23 +29,28 @@ Print the number of ready backends.
 List registered backends.
 .TP
 .BI "search " "BACKEND PACKAGE"
-Search the specified backend.
+Search the specified ready backend.
 .TP
 .BI "search -a " PACKAGE
-Search all ready backends sequentially.
+Search all ready backends sequentially, continuing after failures.
 The --all option is equivalent to -a.
 .TP
 .BI "native " "BACKEND ARGUMENTS..."
-Pass arguments directly to the native package manager.
+Pass arguments directly to the native package manager of an accessible
+backend. The manager executable must be available.
 .TP
 .BI "run " "BACKEND COMMAND..."
-Execute a command within the selected ecosystem.
+Execute a command within an accessible backend.
+.TP
+.BI "shell " BACKEND
+Enter the configured interactive shell in an accessible backend.
 .TP
 .B version
-Display the Torii version.
+Display the Torii version. The --version and -v options are equivalent.
 .TP
 .B help
-Display command usage.
+Display command usage. The --help and -h options are equivalent.
+Invoking torii without arguments also displays usage.
 .SH BACKENDS
 arch, debian, fedora, gentoo, void, alpine,
 nix, opensuse, slackware.
@@ -58,7 +70,7 @@ Isolated ecosystem root filesystems.
 .I /etc/systemd/nspawn/
 Container configuration files.
 .SH EXIT STATUS
-Native and run operations propagate the underlying
+Native, run, shell, and single-backend search propagate the underlying
 command's exit status.
 Global search succeeds if at least one backend
 returns a successful search status.

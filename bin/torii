@@ -3,7 +3,7 @@
 
 set -uo pipefail
 
-TORII_VERSION="0.1.0"
+TORII_VERSION="0.1.1"
 
 TORII_BASE="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 
@@ -28,16 +28,19 @@ Usage:
     torii shell BACKEND
 
 Commands:
-    search          Search an ecosystem's repositories
+    search          Search a ready backend or all ready backends
     status          Display backend readiness
     status --count  Print number of ready backends
     list            List registered backends
-    native          Invoke a native package manager
-    run             Execute within an ecosystem
+    native          Invoke the manager of an accessible backend
+    run             Execute within an accessible backend
     version         Display Torii version
     help            Display this message
-    shell           Enter an interactive ecosystem shell
+    shell           Enter an interactive shell in an accessible backend
 
+An accessible backend has a root filesystem and any required runner.
+A ready backend also has a manager and a readable package database.
+Global search succeeds if any backend search succeeds.
 EOF
 }
 
@@ -46,14 +49,12 @@ torii_status() {
     local ready=0
     local count_only=0
 
-    case "${1:-}" in
-        --count) count_only=1 ;;
-        "") ;;
-        *)
-            printf 'torii: invalid status option\n' >&2
-            return 1
-            ;;
-    esac
+    if (( $# == 1 )) && [[ "$1" == --count ]]; then
+        count_only=1
+    elif (( $# != 0 )); then
+        printf 'Usage: torii status [--count]\n' >&2
+        return 1
+    fi
 
     if (( ! count_only )); then
         printf '%-12s %s\n' "BACKEND" "STATUS"
@@ -61,7 +62,7 @@ torii_status() {
     fi
 
     for backend in "${TORII_BACKENDS[@]}"; do
-        state=$(torii_health "$backend")
+        state=$(torii_health "$backend") || :
 
         if [[ "$state" == "READY" ]]; then
             ((ready+=1))
@@ -80,42 +81,42 @@ torii_status() {
     fi
 }
 
-case "${1:-help}" in
+if (( $# == 0 )); then
+    torii_help
+    exit
+fi
+
+command="$1"
+shift
+case "$command" in
     shell)
-        shift
         torii_shell "$@"
         ;;
     search)
-        shift
         torii_search "$@"
         ;;
     native)
-        shift
         torii_native "$@"
         ;;
     run)
-        shift
         torii_run "$@"
         ;;
     status)
-        shift
-        if (( $# > 1 )); then
-            printf 'torii: too many arguments\n' >&2
-            exit 1
-        fi
         torii_status "$@"
         ;;
-    list)
-        printf '%s\n' "${TORII_BACKENDS[@]}"
-        ;;
-    version|--version|-v)
-        printf 'Torii %s\n' "$TORII_VERSION"
-        ;;
-    help|--help|-h)
-        torii_help
+    list|version|--version|-v|help|--help|-h)
+        if (( $# != 0 )); then
+            printf 'Usage: torii %s\n' "$command" >&2
+            exit 1
+        fi
+        case "$command" in
+            list) printf '%s\n' "${TORII_BACKENDS[@]}" ;;
+            version|--version|-v) printf 'Torii %s\n' "$TORII_VERSION" ;;
+            help|--help|-h) torii_help ;;
+        esac
         ;;
     *)
-        printf 'torii: unknown command: %s\n' "$1" >&2
+        printf 'torii: unknown command: %s\n' "$command" >&2
         exit 1
         ;;
 esac

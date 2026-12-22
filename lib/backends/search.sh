@@ -5,35 +5,35 @@ torii_search_backend() {
     local backend="$1"
     local package="$2"
 
-    torii_require_backend "$backend" || return 1
-
     case "$backend" in
         arch)
-            torii_native arch -Ss "$package"
+            torii_exec_manager arch -Ss "$package"
             ;;
         debian)
-            torii_native debian search "$package"
+            torii_exec_run debian env PAGER=cat /usr/bin/apt search "$package"
             ;;
         fedora)
-            torii_native fedora search "$package"
+            torii_exec_manager fedora search "$package"
             ;;
         gentoo)
-            torii_native gentoo --search "$package"
+            torii_exec_manager gentoo --search "$package"
             ;;
         void)
-            torii_run void xbps-query -Rs "$package"
+            torii_exec_run void xbps-query -Rs "$package"
             ;;
         alpine)
-            torii_native alpine search "$package"
+            torii_exec_manager alpine search "$package"
             ;;
         nix)
-            torii_native nix -qaP "$package"
+            torii_exec_run nix nix \
+                --extra-experimental-features 'nix-command flakes' \
+                search nixpkgs "$package"
             ;;
         opensuse)
-            torii_native opensuse search "$package"
+            torii_exec_manager opensuse search "$package"
             ;;
         slackware)
-            torii_native slackware search "$package"
+            torii_exec_manager slackware search "$package"
             ;;
     esac
 }
@@ -58,7 +58,7 @@ torii_search() {
     case "$backend" in
         -a|--all)
             for backend in "${TORII_BACKENDS[@]}"; do
-                state=$(torii_health "$backend")
+                state=$(torii_health "$backend") || :
 
                 printf '\n\033[31m=== %s ===\033[0m\n' \
                     "${backend^^}"
@@ -87,6 +87,7 @@ torii_search() {
             (( successful > 0 ))
             ;;
         *)
+            torii_require_backend "$backend" ready || return 1
             torii_search_backend "$backend" "$package"
             ;;
     esac

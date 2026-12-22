@@ -2,25 +2,38 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 torii_require_backend() {
-    local backend="${1:-}"
-    local candidate state
+    local backend="$1"
+    local rc
 
-    for candidate in "${TORII_BACKENDS[@]}"; do
-        if [[ "$candidate" == "$backend" ]]; then
-            state=$(torii_health "$backend")
+    if torii_validate_backend "$backend" "$2"; then
+        return 0
+    else
+        rc=$?
+    fi
 
-            if [[ "$state" != "READY" ]]; then
-                printf 'torii: %s is %s\n' \
-                    "$backend" "$state" >&2
-                return 1
-            fi
-
-            return 0
-        fi
-    done
-
-    printf 'torii: unknown backend: %s\n' "$backend" >&2
+    if (( rc == 3 )); then
+        printf 'torii: unknown backend: %s\n' "$backend" >&2
+    else
+        printf 'torii: %s is %s\n' "$backend" "$(torii_backend_state "$rc")" >&2
+    fi
     return 1
+}
+
+torii_exec_manager() {
+    local backend="$1"
+    shift
+    exec "${TORII_MANAGER[$backend]}" "$@"
+}
+
+torii_exec_run() {
+    local backend="$1"
+    shift
+
+    if [[ -n "${TORII_RUNNER[$backend]}" ]]; then
+        exec "${TORII_RUNNER[$backend]}" "$@"
+    else
+        exec "$@"
+    fi
 }
 
 torii_native() {
@@ -32,9 +45,9 @@ torii_native() {
     local backend="$1"
     shift
 
-    torii_require_backend "$backend" || return 1
+    torii_require_backend "$backend" manager || return 1
 
-    exec "${TORII_MANAGER[$backend]}" "$@"
+    torii_exec_manager "$backend" "$@"
 }
 
 torii_run() {
@@ -46,14 +59,11 @@ torii_run() {
     local backend="$1"
     shift
 
-    torii_require_backend "$backend" || return 1
+    torii_require_backend "$backend" accessible || return 1
 
-    if [[ "$backend" == "arch" ]]; then
-        exec "$@"
-    else
-        exec "${TORII_RUNNER[$backend]}" "$@"
-    fi
+    torii_exec_run "$backend" "$@"
 }
+
 torii_shell() {
     if (( $# != 1 )); then
         printf 'Usage: torii shell BACKEND\n' >&2
@@ -62,12 +72,12 @@ torii_shell() {
 
     local backend="$1"
 
-    torii_require_backend "$backend" || return 1
+    torii_require_backend "$backend" accessible || return 1
 
     local shell="${TORII_SHELL[$backend]}"
 
     printf '\033[31m[TORII]\033[0m Entering %s\n' \
         "${backend^^}"
 
-    torii_run "$backend" "$shell" -i
+    torii_exec_run "$backend" "$shell" -i
 }
