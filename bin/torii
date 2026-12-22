@@ -3,7 +3,7 @@
 
 set -uo pipefail
 
-TORII_VERSION="0.1.1"
+TORII_VERSION="0.2.0"
 
 TORII_BASE="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
 
@@ -11,6 +11,7 @@ source "$TORII_BASE/lib/registry.sh" || exit 1
 source "$TORII_BASE/lib/health.sh" || exit 1
 source "$TORII_BASE/lib/dispatch.sh" || exit 1
 source "$TORII_BASE/lib/backends/search.sh" || exit 1
+source "$TORII_BASE/lib/discovery.sh" || exit 1
 
 torii_help() {
     cat <<'EOF'
@@ -24,11 +25,13 @@ Usage:
     torii run BACKEND COMMAND...
     torii version
     torii help
-    torii search BACKEND|-a|--all PACKAGE
+    torii search BACKEND|-a|--all [--exact] [--installed] PACKAGE
+    torii info BACKEND|-a|--all PACKAGE
     torii shell BACKEND
 
 Commands:
-    search          Search a ready backend or all ready backends
+    search          Search packages in one backend or across all backends
+    info            Show native package information
     status          Display backend readiness
     status --count  Print number of ready backends
     list            List registered backends
@@ -40,7 +43,21 @@ Commands:
 
 An accessible backend has a root filesystem and any required runner.
 A ready backend also has a manager and a readable package database.
-Global search succeeds if any backend search succeeds.
+--exact matches a literal package name. --installed searches local package
+data. The flags can be combined in either order. Nix does not support either
+flag. Slackware supports --exact only with --installed. Nix info takes a
+nixpkgs attribute path, such as hello or python3Packages.requests.
+Zypper exact repository search rejects capability operators (<, >, and =).
+
+Examples:
+    torii search --all --exact firefox
+    torii search debian --installed --exact bash
+    torii info --all bash
+
+Single-backend discovery preserves native query status. Invalid input and
+unavailable backends return 1. Unsupported modes return 2.
+Global search and info return 0 if any query returns 0, including a
+successful query with no matches, and 1 otherwise. See torii(1) for details.
 EOF
 }
 
@@ -92,8 +109,8 @@ case "$command" in
     shell)
         torii_shell "$@"
         ;;
-    search)
-        torii_search "$@"
+    search|info)
+        torii_discover "$command" "$@"
         ;;
     native)
         torii_native "$@"

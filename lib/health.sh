@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: GPL-2.0-only
 
 # Return 1 for an absent root, 2 for a degraded backend, or 3 for
-# an unregistered backend. Each layer includes the preceding checks.
+# an unregistered backend. Local database queries can use the runner
+# without requiring the package manager wrapper.
 torii_validate_backend() {
     local backend="${1-}"
     local requirement="$2"
@@ -28,8 +29,10 @@ torii_validate_backend() {
     fi
     [[ "$requirement" != accessible ]] || return 0
 
-    type -P "${TORII_MANAGER[$backend]}" >/dev/null || return 2
-    [[ "$requirement" != manager ]] || return 0
+    if [[ "$requirement" != local-db || -z "$runner" ]]; then
+        type -P "${TORII_MANAGER[$backend]}" >/dev/null || return 2
+        [[ "$requirement" != manager ]] || return 0
+    fi
 
     [[ -r "${root%/}${TORII_DATABASE[$backend]}" ]] || return 2
 }

@@ -1,4 +1,4 @@
-.TH TORII 1 "December 2026" "Torii 0.1.1" "FoxOS User Commands"
+.TH TORII 1 "December 2026" "Torii 0.2.0" "FoxOS User Commands"
 .SH NAME
 torii \- the gateway to the nine tails
 .SH SYNOPSIS
@@ -28,12 +28,19 @@ Print the number of ready backends.
 .B list
 List registered backends.
 .TP
-.BI "search " "BACKEND PACKAGE"
-Search the specified ready backend.
+.BI "search " "BACKEND|\-a|\-\-all [\-\-exact] [\-\-installed] PACKAGE"
+With no flags, use the backend's native broad search.
+.B \-\-exact
+matches the full, literal package name.
+.B \-\-installed
+searches local installed package names by literal substring.
+The flags may be combined in either order to match an installed name exactly.
+Put both flags after the backend and before the package term.
+Quote terms containing spaces to pass them as a single argument.
 .TP
-.BI "search -a " PACKAGE
-Search all ready backends sequentially, continuing after failures.
-The --all option is equivalent to -a.
+.BI "info " "BACKEND|\-a|\-\-all PACKAGE"
+Display native package metadata.
+Package selectors and the fields displayed depend on the backend.
 .TP
 .BI "native " "BACKEND ARGUMENTS..."
 Pass arguments directly to the native package manager of an accessible
@@ -54,11 +61,49 @@ Invoking torii without arguments also displays usage.
 .SH BACKENDS
 arch, debian, fedora, gentoo, void, alpine,
 nix, opensuse, slackware.
+.SH DISCOVERY
+.B \-a
+and
+.B \-\-all
+query backends sequentially and continue after skipped or failed queries.
+Repository search and information queries require structural readiness.
+Installed searches require a readable local database and access to the
+backend. Arch also requires pacman. Installed searches use local data
+without refreshing remote repositories.
+.PP
+Gentoo accepts a category-qualified name for exact and installed searches.
+Its information command includes Portage environment details and
+package-specific information when available.
+Slackware installed searches read the local pkgtools package records.
+Slackpkg repository search supports broad matching only.
+Zypper repository exact search rejects strings containing capability
+operators (<, >, or =).
+.PP
+Nix broad search resolves the
+.B nixpkgs
+flake through the runner's configured registry.
+Nix information reads the
+.B meta
+attribute from that same flake, and takes a simple attribute path
+such as
+.B hello
+or
+.B python3Packages.requests .
+The legacy native interface may resolve packages through a separate
+channel-backed expression. Torii does not change channels, registries,
+profiles, or package sources. Nix search can match descriptions and
+attribute paths as well as names, so exact search is unsupported.
+Installed search is unsupported until a profile scope is defined.
 .SH EXAMPLES
 .nf
 torii status
 torii search -a xeyes
 torii search arch firefox
+torii search --all --exact firefox
+torii search debian --installed --exact bash
+torii search -a --installed lib
+torii info --all bash
+torii info nix python3Packages.requests
 torii run slackware sl
 torii native arch --version
 .fi
@@ -70,10 +115,20 @@ Isolated ecosystem root filesystems.
 .I /etc/systemd/nspawn/
 Container configuration files.
 .SH EXIT STATUS
-Native, run, shell, and single-backend search propagate the underlying
-command's exit status.
-Global search succeeds if at least one backend
-returns a successful search status.
+Native, run, and shell propagate the underlying command status.
+For single-backend discovery, invalid arguments or unavailable backends
+return 1, and an unsupported mode returns 2 with a diagnostic.
+Native query statuses and diagnostics are preserved.
+A successful filter with no matches prints a message and returns 0.
+Native commands can report no matches differently. For example, Zypper
+returns 104, which global discovery identifies as no matches.
+Where a native tool shares a status between an empty result and a failure,
+consult its output.
+.PP
+Global search and information queries return 0 if at least one query
+returns 0, including a successful query with no matches, and return 1
+otherwise. Unavailable and unsupported backends do not count as attempted
+queries. A nonzero native no-match status does not count as a success.
 .SH LICENSE
 GPL-2.0-only
 .SH SEE ALSO
