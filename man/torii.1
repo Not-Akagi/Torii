@@ -1,0 +1,70 @@
+.TH TORII 1 "December 2026" "Torii 0.1.0" "FoxOS User Commands"
+.SH NAME
+torii \- the gateway to the nine tails
+.SH SYNOPSIS
+.B torii
+.I command
+.RI [ arguments ]
+.SH DESCRIPTION
+Torii provides a unified interface to the independent
+package management ecosystems available within FoxOS.
+Each ecosystem retains its native package manager,
+repositories, and package database.
+.SH COMMANDS
+.TP
+.B status
+Display structural readiness of registered backends.
+.TP
+.B status --count
+Print the number of ready backends.
+.TP
+.B list
+List registered backends.
+.TP
+.BI "search " "BACKEND PACKAGE"
+Search the specified backend.
+.TP
+.BI "search -a " PACKAGE
+Search all ready backends sequentially.
+The --all option is equivalent to -a.
+.TP
+.BI "native " "BACKEND ARGUMENTS..."
+Pass arguments directly to the native package manager.
+.TP
+.BI "run " "BACKEND COMMAND..."
+Execute a command within the selected ecosystem.
+.TP
+.B version
+Display the Torii version.
+.TP
+.B help
+Display command usage.
+.SH BACKENDS
+arch, debian, fedora, gentoo, void, alpine,
+nix, opensuse, slackware.
+.SH EXAMPLES
+.nf
+torii status
+torii search -a xeyes
+torii search arch firefox
+torii run slackware sl
+torii native arch --version
+.fi
+.SH FILES
+.TP
+.I /var/lib/foxos/roots/
+Isolated ecosystem root filesystems.
+.TP
+.I /etc/systemd/nspawn/
+Container configuration files.
+.SH EXIT STATUS
+Native and run operations propagate the underlying
+command's exit status.
+Global search succeeds if at least one backend
+returns a successful search status.
+.SH LICENSE
+GPL-2.0-only
+.SH SEE ALSO
+.BR pacman (8),
+.BR systemd-nspawn (1),
+.BR systemd.nspawn (5)

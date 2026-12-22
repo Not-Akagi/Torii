@@ -1,0 +1,121 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-only
+
+set -uo pipefail
+
+TORII_VERSION="0.1.0"
+
+TORII_BASE="$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")"
+
+source "$TORII_BASE/lib/registry.sh" || exit 1
+source "$TORII_BASE/lib/health.sh" || exit 1
+source "$TORII_BASE/lib/dispatch.sh" || exit 1
+source "$TORII_BASE/lib/backends/search.sh" || exit 1
+
+torii_help() {
+    cat <<'EOF'
+Torii - The gateway to the nine tails.
+
+Usage:
+    torii status
+    torii status --count
+    torii list
+    torii native BACKEND ARGUMENTS...
+    torii run BACKEND COMMAND...
+    torii version
+    torii help
+    torii search BACKEND|-a|--all PACKAGE
+    torii shell BACKEND
+
+Commands:
+    search          Search an ecosystem's repositories
+    status          Display backend readiness
+    status --count  Print number of ready backends
+    list            List registered backends
+    native          Invoke a native package manager
+    run             Execute within an ecosystem
+    version         Display Torii version
+    help            Display this message
+    shell           Enter an interactive ecosystem shell
+
+EOF
+}
+
+torii_status() {
+    local backend state
+    local ready=0
+    local count_only=0
+
+    case "${1:-}" in
+        --count) count_only=1 ;;
+        "") ;;
+        *)
+            printf 'torii: invalid status option\n' >&2
+            return 1
+            ;;
+    esac
+
+    if (( ! count_only )); then
+        printf '%-12s %s\n' "BACKEND" "STATUS"
+        printf '%-12s %s\n' "-------" "------"
+    fi
+
+    for backend in "${TORII_BACKENDS[@]}"; do
+        state=$(torii_health "$backend")
+
+        if [[ "$state" == "READY" ]]; then
+            ((ready+=1))
+        fi
+
+        if (( ! count_only )); then
+            printf '%-12s %s\n' "$backend" "$state"
+        fi
+    done
+
+    if (( count_only )); then
+        printf '%d\n' "$ready"
+    else
+        printf '\n%d/%d backends ready.\n' \
+            "$ready" "${#TORII_BACKENDS[@]}"
+    fi
+}
+
+case "${1:-help}" in
+    shell)
+        shift
+        torii_shell "$@"
+        ;;
+    search)
+        shift
+        torii_search "$@"
+        ;;
+    native)
+        shift
+        torii_native "$@"
+        ;;
+    run)
+        shift
+        torii_run "$@"
+        ;;
+    status)
+        shift
+        if (( $# > 1 )); then
+            printf 'torii: too many arguments\n' >&2
+            exit 1
+        fi
+        torii_status "$@"
+        ;;
+    list)
+        printf '%s\n' "${TORII_BACKENDS[@]}"
+        ;;
+    version|--version|-v)
+        printf 'Torii %s\n' "$TORII_VERSION"
+        ;;
+    help|--help|-h)
+        torii_help
+        ;;
+    *)
+        printf 'torii: unknown command: %s\n' "$1" >&2
+        exit 1
+        ;;
+esac
